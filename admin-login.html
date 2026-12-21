@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | Admin Login</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus</h2>
+        <a href="index.html">Home</a>
+    </nav>
+</header>
+
+<main class="form-page">
+    <div class="form-container">
+
+        <h1>Admin Login</h1>
+        <p>Login to access the administrative dashboard.</p>
+
+        <form id="adminLoginForm" action="admin.html" method="get">
+
+            <label for="email">Admin Email Address</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="Enter admin college email"
+                pattern="(01fe25bcs269|01fe25bcs268|01fe25bcs064)@kletech\.ac\.in"
+                title="Enter an authorised admin email address."
+                required
+            >
+
+            <label for="password">Admin Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter admin password"
+                required
+            >
+
+            <button type="submit" id="adminLoginBtn" class="primary-btn">
+                Login as Admin
+            </button>
+
+        </form>
+
+        <p class="form-bottom">
+            Not an admin?
+            <a href="login.html">User Login</a>
+        </p>
+
+    </div>
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { loginStudent, getCurrentUserProfile, logoutStudent } from './script.js';
+
+  const form = document.getElementById('adminLoginForm');
+  const adminLoginBtn = document.getElementById('adminLoginBtn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    adminLoginBtn.disabled = true;
+    adminLoginBtn.textContent = 'Verifying Admin...';
+
+    try {
+      await loginStudent(email, password);
+      const profile = await getCurrentUserProfile();
+
+      if (!profile || profile.role !== 'admin') {
+        await logoutStudent();
+        alert('Access denied: Your account does not have admin privileges yet.');
+        adminLoginBtn.disabled = false;
+        adminLoginBtn.textContent = 'Login as Admin';
+        return;
+      }
+
+      window.location.href = 'admin.html';
+    } catch (err) {
+      alert('Admin login failed: ' + err.message);
+      adminLoginBtn.disabled = false;
+      adminLoginBtn.textContent = 'Login as Admin';
+    }
+  });
+</script>
+
+</body>
+</html>

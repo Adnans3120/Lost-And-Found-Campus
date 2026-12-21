@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | Student Dashboard</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus</h2>
+
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="browse.html">Browse Items</a></li>
+            <li><a href="report-lost.html">Report Lost</a></li>
+            <li><a href="report-found.html">Report Found</a></li>
+        </ul>
+
+        <a href="login.html">Logout</a>
+    </nav>
+</header>
+
+<main class="page-content">
+
+    <!-- Dashboard Heading -->
+    <section class="page-heading">
+        <h1>Student Dashboard</h1>
+        <p>Welcome back! Manage your lost and found reports here.</p>
+    </section>
+
+    <!-- Quick Actions -->
+    <section class="dashboard-section">
+        <h2>Quick Actions</h2>
+
+        <div class="card-container">
+
+            <div class="card">
+                <h3>Report Lost Item</h3>
+                <p>Report a belonging that you have misplaced.</p>
+                <a href="report-lost.html">Create Report →</a>
+            </div>
+
+            <div class="card">
+                <h3>Report Found Item</h3>
+                <p>Help someone recover an item you discovered.</p>
+                <a href="report-found.html">Create Report →</a>
+            </div>
+
+            <div class="card">
+                <h3>Browse Items</h3>
+                <p>Explore all available lost and found reports.</p>
+                <a href="browse.html">Explore →</a>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Notifications -->
+    <section class="dashboard-section">
+        <h2>Notifications</h2>
+        <div id="notificationsList" class="card-container">
+            <p>No notifications yet.</p>
+        </div>
+    </section>
+
+    <!-- My Reports -->
+    <section class="dashboard-section">
+        <h2>My Recent Reports</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Item Name</th>
+                        <th>Report Type</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="4">You haven't submitted any reports yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { supabase, getCurrentUserProfile, logoutStudent, fetchMyNotifications, markNotificationRead } from './script.js';
+
+  const tbody = document.querySelector('tbody');
+  const notificationsList = document.getElementById('notificationsList');
+  const logoutLink = document.querySelector('a[href="login.html"]');
+
+  logoutLink.addEventListener('click', async (e) => {
+    e.preventDefault();
+    await logoutStudent();
+    window.location.href = 'login.html';
+  });
+
+  (async () => {
+    try {
+      const profile = await getCurrentUserProfile();
+      if (!profile) {
+        window.location.href = 'login.html';
+        return;
+      }
+
+      document.querySelector('.page-heading p').textContent =
+        `Welcome back, ${profile.name}! Manage your lost and found reports here.`;
+
+      const { data: myReports, error } = await supabase
+        .from('item_report')
+        .select('*')
+        .eq('user_id', profile.user_id)
+        .order('report_date', { ascending: false });
+
+      if (error) throw error;
+
+      if (myReports && myReports.length > 0) {
+        tbody.innerHTML = myReports.map(r => `
+          <tr>
+            <td>${r.item_name}</td>
+            <td>${r.report_type}</td>
+            <td>${r.item_date}</td>
+            <td>${r.status || 'OPEN'}</td>
+          </tr>
+        `).join('');
+      }
+
+      const myNotifications = await fetchMyNotifications(profile.user_id);
+      if (notificationsList && myNotifications.length > 0) {
+        notificationsList.innerHTML = myNotifications.map(n => `
+          <div class="card">
+            <h3>${n.title || 'Notification'}</h3>
+            <p>${n.message}</p>
+            ${!n.is_read
+              ? `<button type="button" class="secondary-btn mark-read-btn" data-id="${n.notification_id}">Mark as Read</button>`
+              : '<span>Read</span>'}
+          </div>
+        `).join('');
+
+        notificationsList.addEventListener('click', async (e) => {
+          const btn = e.target.closest('.mark-read-btn');
+          if (!btn) return;
+          const notifId = btn.dataset.id;
+          await markNotificationRead(notifId);
+          btn.outerHTML = '<span>Read</span>';
+        });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  })();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | Browse Items</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus</h2>
+
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="browse.html">Browse Items</a></li>
+            <li><a href="report-lost.html">Report Lost</a></li>
+            <li><a href="report-found.html">Report Found</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+        </ul>
+
+        <a href="login.html">Login</a>
+    </nav>
+</header>
+
+<main class="page-content">
+
+    <section class="page-heading">
+        <h1>Explore Campus Items</h1>
+        <p>Search for lost and found belongings reported on campus.</p>
+    </section>
+
+    <!-- Search and Filters -->
+    <section class="search-section">
+        <form action="#" method="get">
+
+            <input
+                type="search"
+                name="search"
+                placeholder="Search by item name or keyword"
+            >
+
+            <select name="category">
+                <option value="">All Categories</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Books and Stationery">Books and Stationery</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Personal Belongings">Personal Belongings</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <select name="status">
+                <option value="">All Status</option>
+                <option value="Lost">Lost</option>
+                <option value="Found">Found</option>
+            </select>
+
+            <button type="submit" class="primary-btn">Search</button>
+
+        </form>
+    </section>
+
+    <!-- Available Items -->
+    <section class="items-section">
+        <div class="item-grid">
+            <p>Loading campus items...</p>
+        </div>
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { fetchAvailableReports } from './script.js';
+
+  const grid = document.querySelector('.item-grid');
+  const searchForm = document.querySelector('.search-section form');
+  const UNAVAILABLE_STATUSES = new Set(['CLAIMED', 'RESOLVED', 'CLOSED', 'APPROVED']);
+  let allReports = [];
+
+  function isAvailableReport(report) {
+    const itemStatus = String(report.status || '').trim().toUpperCase();
+    return !UNAVAILABLE_STATUSES.has(itemStatus);
+  }
+
+  function renderCards(reports) {
+    if (!reports.length) {
+      grid.innerHTML = '<p>No matching items found.</p>';
+      return;
+    }
+
+    grid.innerHTML = reports.map(r => {
+      const isFound = r.report_type === 'FOUND';
+      const imgHtml = r.image
+        ? `<img src="${r.image}" alt="${r.item_name}" style="width:100%;height:160px;object-fit:cover;border-radius:8px;">`
+        : (isFound ? '🔑' : '📓');
+
+      const actionBtn = isFound
+        ? `<a href="claim-item.html?id=${r.report_id}&item=${encodeURIComponent(r.item_name)}" class="primary-btn">Claim Item</a>`
+        : `<a href="items-detail.html?id=${r.report_id}" class="secondary-btn">View Details</a>`;
+
+      return `
+        <div class="item-card animated-card">
+          <span class="status ${isFound ? 'found' : 'lost'}">${r.report_type}</span>
+          <div class="item-image">${imgHtml}</div>
+          <h3>${r.item_name}</h3>
+          <p>Category: ${r.item_category?.category_name || 'General'}</p>
+          <p>Location: ${r.campus_location?.location_name || 'Campus'}</p>
+          <p>Date: ${r.item_date}</p>
+          ${actionBtn}
+        </div>
+      `;
+    }).join('');
+  }
+
+  (async () => {
+    try {
+      const fetched = await fetchAvailableReports();
+      allReports = (fetched || []).filter(isAvailableReport);
+      renderCards(allReports);
+    } catch (err) {
+      grid.innerHTML = `<p>Error loading items: ${err.message}</p>`;
+    }
+  })();
+
+  searchForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const keyword = searchForm.search.value.trim().toLowerCase();
+    const cat = searchForm.category.value;
+    const status = searchForm.status.value.toUpperCase();
+
+    const filtered = allReports.filter(r => {
+      const matchText = !keyword ||
+        r.item_name.toLowerCase().includes(keyword) ||
+        (r.description || '').toLowerCase().includes(keyword);
+      const matchCat = !cat || r.item_category?.category_name === cat;
+      const matchStatus = !status || r.report_type === status;
+      return matchText && matchCat && matchStatus;
+    });
+    renderCards(filtered);
+  });
+</script>
+
+</body>
+</html>

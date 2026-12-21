@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | Item Details</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus</h2>
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="browse.html">Browse Items</a></li>
+            <li><a href="dashboard.html">Dashboard</a></li>
+        </ul>
+        <a href="login.html">Login</a>
+    </nav>
+</header>
+
+<main class="page-content">
+
+    <section class="page-heading">
+        <h1>Item Details</h1>
+        <p>View the information about the reported item.</p>
+    </section>
+
+    <section class="form-container">
+        <p>Loading item details...</p>
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { supabase } from './script.js';
+
+  const id = new URLSearchParams(window.location.search).get('id');
+  const box = document.querySelector('.form-container');
+
+  (async () => {
+    if (!id) {
+      box.innerHTML = '<p>No item selected.</p><a href="browse.html" class="secondary-btn">Back to Browse Items</a>';
+      return;
+    }
+
+    const { data: r, error } = await supabase
+      .from('item_report')
+      .select('*, item_category(category_name), campus_location(location_name), profiles(name, email)')
+      .eq('report_id', id)
+      .single();
+
+    if (error || !r) {
+      box.innerHTML = '<p>Item not found.</p><a href="browse.html" class="secondary-btn">Back to Browse Items</a>';
+      return;
+    }
+
+    const isFound = r.report_type === 'FOUND';
+    box.innerHTML = `
+      <span class="status ${isFound ? 'found' : 'lost'}">${r.report_type}</span>
+      <div class="item-image">${r.image ? `<img src="${r.image}" alt="${r.item_name}" style="max-width:100%;border-radius:8px;">` : '📓'}</div>
+      <h1>${r.item_name}</h1>
+      <p><strong>Category:</strong> ${r.item_category?.category_name || 'N/A'}</p>
+      <p><strong>Location:</strong> ${r.campus_location?.location_name || 'N/A'}</p>
+      <p><strong>Date Reported:</strong> ${r.item_date}</p>
+      <p><strong>Reported By:</strong> ${r.profiles?.name || 'Student'} (${r.profiles?.email || ''})</p>
+      <p><strong>Description:</strong> ${r.description || ''}</p>
+      <a href="browse.html" class="secondary-btn">Back to Browse Items</a>
+    `;
+  })();
+</script>
+
+</body>
+</html>

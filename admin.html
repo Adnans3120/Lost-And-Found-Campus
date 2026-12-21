@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | Admin Dashboard</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus Admin</h2>
+
+        <ul class="nav-links">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="browse.html">Browse Items</a></li>
+        </ul>
+
+        <a href="admin-login.html">Logout</a>
+    </nav>
+</header>
+
+<main class="page-content">
+
+    <section class="page-heading">
+        <h1>Admin Dashboard</h1>
+        <p>Monitor reports, manage item listings, and review claim requests.</p>
+        <p id="adminFeedback" role="status"></p>
+    </section>
+
+    <!-- Dashboard Statistics -->
+    <section class="dashboard-stats">
+
+        <div class="stat-card">
+            <h3>0</h3>
+            <p>Total Reports</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>0</h3>
+            <p>Lost Items</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>0</h3>
+            <p>Found Items</p>
+        </div>
+
+        <div class="stat-card">
+            <h3>0</h3>
+            <p>Pending Claims</p>
+        </div>
+
+    </section>
+
+    <!-- Recent Reports -->
+    <section class="dashboard-section">
+
+        <h2>Recent Item Reports</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Report ID</th>
+                        <th>Item Name</th>
+                        <th>Type</th>
+                        <th>Reported By</th>
+                        <th>Date</th>
+                        <th>Status</th>
+                        <th>Update Status</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="7">No reports available yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+    <!-- Claim Requests -->
+    <section class="dashboard-section">
+
+        <h2>Claim Requests</h2>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Claim ID</th>
+                        <th>Item</th>
+                        <th>Claimed By</th>
+                        <th>USN / Contact</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    <tr>
+                        <td colspan="6">No claim requests available yet.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </section>
+
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { supabase, getCurrentUserProfile, logoutStudent } from './script.js';
+
+  const feedbackEl = document.getElementById('adminFeedback');
+  const logoutLink = document.querySelector('a[href="admin-login.html"]');
+
+  function setFeedback(message, isError = false) {
+    if (!feedbackEl) return;
+    feedbackEl.textContent = message;
+    feedbackEl.style.color = isError ? '#b91c1c' : '#15803d';
+  }
+
+  logoutLink.addEventListener('click', async (e) => {
+    e.preventDefault();
+    try {
+      await logoutStudent();
+    } finally {
+      window.location.href = 'admin-login.html';
+    }
+  });
+
+  async function fetchAllReportsForAdmin() {
+    const { data, error } = await supabase
+      .from('item_report')
+      .select(`
+        *,
+        profiles ( name, email )
+      `)
+      .order('report_id', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function fetchAllClaimsForAdmin() {
+    const { data, error } = await supabase
+      .from('claim_request')
+      .select('*, item_report(report_id, item_name, status)')
+      .order('claim_id', { ascending: false });
+
+    if (error) throw error;
+    return data || [];
+  }
+
+  function renderDashboard(reports, claims) {
+    const statHeaders = document.querySelectorAll('.stat-card h3');
+    const pendingCount = claims.filter(c => String(c.status || '').toUpperCase() === 'PENDING').length;
+
+    statHeaders[0].textContent = reports.length;
+    statHeaders[1].textContent = reports.filter(r => r.report_type === 'LOST').length;
+    statHeaders[2].textContent = reports.filter(r => r.report_type === 'FOUND').length;
+    statHeaders[3].textContent = pendingCount;
+
+    const tables = document.querySelectorAll('tbody');
+
+    if (reports.length) {
+      tables[0].innerHTML = reports.map(r => {
+        const currentStatus = String(r.status || 'OPEN').toUpperCase();
+        return `
+          <tr>
+            <td>#${r.report_id}</td>
+            <td>${r.item_name}</td>
+            <td>${r.report_type}</td>
+            <td>${r.profiles?.name || 'Student'}</td>
+            <td>${r.item_date}</td>
+            <td>${currentStatus}</td>
+            <td>
+              <select class="report-status-select" data-report-id="${r.report_id}">
+                <option value="OPEN" ${currentStatus === 'OPEN' ? 'selected' : ''}>OPEN</option>
+                <option value="CLAIMED" ${currentStatus === 'CLAIMED' ? 'selected' : ''}>CLAIMED</option>
+                <option value="RESOLVED" ${currentStatus === 'RESOLVED' ? 'selected' : ''}>RESOLVED</option>
+              </select>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } else {
+      tables[0].innerHTML = '<tr><td colspan="7">No reports available yet.</td></tr>';
+    }
+
+    if (claims.length) {
+      tables[1].innerHTML = claims.map(c => {
+        const claimStatus = String(c.status || 'PENDING').toUpperCase();
+        const isPending = claimStatus === 'PENDING';
+        return `
+          <tr>
+            <td>#${c.claim_id}</td>
+            <td>${c.item_report?.item_name || c.report_id}</td>
+            <td>${c.claimant_name}</td>
+            <td>${c.claimant_contact}</td>
+            <td>${claimStatus}</td>
+            <td>
+              ${isPending ? `
+                <button type="button" class="primary-btn claim-action-btn" data-action="APPROVED" data-claim-id="${c.claim_id}" data-report-id="${c.report_id}">Approve</button>
+                <button type="button" class="secondary-btn claim-action-btn" data-action="REJECTED" data-claim-id="${c.claim_id}" data-report-id="${c.report_id}">Reject</button>
+              ` : `<span>${claimStatus}</span>`}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    } else {
+      tables[1].innerHTML = '<tr><td colspan="6">No claim requests available yet.</td></tr>';
+    }
+  }
+
+  async function refreshAdminData() {
+    const [reports, claims] = await Promise.all([
+      fetchAllReportsForAdmin(),
+      fetchAllClaimsForAdmin()
+    ]);
+    renderDashboard(reports, claims);
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('.claim-action-btn');
+    if (!btn) return;
+
+    const action = btn.dataset.action; // 'APPROVED' or 'REJECTED'
+    const claimId = btn.dataset.claimId;
+    const reportId = btn.dataset.reportId;
+
+    btn.disabled = true;
+    setFeedback(`Updating claim #${claimId} to ${action}...`);
+
+    try {
+      const { error: claimErr } = await supabase
+        .from('claim_request')
+        .update({ status: action })
+        .eq('claim_id', claimId);
+
+      if (claimErr) throw claimErr;
+
+      if (action === 'APPROVED' && reportId) {
+        const { error: reportErr } = await supabase
+          .from('item_report')
+          .update({ status: 'CLAIMED' })
+          .eq('report_id', reportId);
+
+        if (reportErr) throw reportErr;
+      }
+
+      await refreshAdminData();
+      setFeedback(`Claim #${claimId} marked as ${action}.`);
+    } catch (err) {
+      console.error(err);
+      setFeedback(`Failed to update claim #${claimId}: ${err.message}`, true);
+      btn.disabled = false;
+    }
+  });
+
+  document.addEventListener('change', async (e) => {
+    const select = e.target.closest('.report-status-select');
+    if (!select) return;
+
+    const reportId = select.dataset.reportId;
+    const nextStatus = select.value;
+
+    select.disabled = true;
+    setFeedback(`Updating report #${reportId} status to ${nextStatus}...`);
+
+    try {
+      const { error } = await supabase
+        .from('item_report')
+        .update({ status: nextStatus })
+        .eq('report_id', reportId);
+
+      if (error) throw error;
+
+      await refreshAdminData();
+      setFeedback(`Report #${reportId} status updated to ${nextStatus}.`);
+    } catch (err) {
+      console.error(err);
+      setFeedback(`Failed to update report #${reportId}: ${err.message}`, true);
+      select.disabled = false;
+    }
+  });
+
+  (async () => {
+    try {
+      const profile = await getCurrentUserProfile();
+      if (!profile || profile.role !== 'admin') {
+        alert('Admins only.');
+        window.location.href = 'admin-login.html';
+        return;
+      }
+
+      await refreshAdminData();
+    } catch (err) {
+      console.error(err);
+      setFeedback(`Error loading admin dashboard: ${err.message}`, true);
+    }
+  })();
+</script>
+
+</body>
+</html>

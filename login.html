@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FindIt@Campus | User Login</title>
+    <link rel="stylesheet" href="style (1).css">
+</head>
+<body>
+
+<header>
+    <nav class="navbar">
+        <h2 class="logo">FindIt@Campus</h2>
+        <a href="index.html">Home</a>
+    </nav>
+</header>
+
+<main class="form-page">
+    <div class="form-container">
+
+        <h1>Welcome Back!</h1>
+        <p>Login to your FindIt@Campus account.</p>
+
+        <form id="loginForm" action="dashboard.html" method="get">
+
+            <label for="email">College Email Address</label>
+            <input
+                type="email"
+                id="email"
+                name="email"
+                placeholder="01fe25bcs124@kletech.ac.in"
+                pattern="01fe[0-9]{2}[a-zA-Z]{3}[0-9]{3}@kletech\.ac\.in"
+                title="Enter your valid college email address."
+                required
+            >
+
+            <label for="password">Password</label>
+            <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Enter your password"
+                minlength="6"
+                required
+            >
+
+            <button type="submit" id="loginBtn" class="primary-btn">
+                Login
+            </button>
+
+        </form>
+
+        <p class="form-bottom">
+            Don't have an account?
+            <a href="register.html">Create Account</a>
+        </p>
+
+    </div>
+</main>
+
+<footer>
+    <p>© 2026 FindIt@Campus. All Rights Reserved.</p>
+</footer>
+
+<script type="module">
+  import { loginStudent } from './script.js';
+
+  const form = document.getElementById('loginForm');
+  const loginBtn = document.getElementById('loginBtn');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value.trim();
+    const password = document.getElementById('password').value;
+
+    loginBtn.disabled = true;
+    loginBtn.textContent = 'Logging in...';
+
+    try {
+      await loginStudent(email, password);
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      alert('Login failed: ' + err.message);
+      loginBtn.disabled = false;
+      loginBtn.textContent = 'Login';
+    }
+  });
+</script>
+
+</body>
+</html>
